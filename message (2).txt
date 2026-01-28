@@ -1,0 +1,193 @@
+getgenv().Shooter = "Fc500z" -- the account that is getting the wins
+getgenv().PadTeleporter = "mrcharmasta" -- the account that is being used as a bot
+
+getgenv().PadHeight = Vector3.new(0, 3, 0) -- doesnt matter
+getgenv().FightPlace = 2 -- change this 1/6 if someone is tryna grief u 
+
+getgenv().Weapon = "SMG"
+getgenv().GunInterval = 0.07 -- how fast the gun shoots could prevent kicks
+
+getgenv().Keybind = Enum.KeyCode.X
+
+getgenv().TestEnabled = false -- DONT MIND THIS ITS FOR TESTING PURPOSES OBVIOUSLY
+
+-- FPS Capper
+getgenv().FPSCap = 144 -- Adjustable FPS cap
+
+-- Auto Shoot Delay
+getgenv().AutoShootDelay = 0.1 -- Delay between auto shoots
+
+-- Auto TP Delay
+getgenv().AutoTPDelay = 0.5 -- Delay between teleports
+
+-- HWID Locker
+getgenv().AllowedHWIDs = {
+    "YOUR_HWID_HERE", -- Replace with actual HWIDs
+    "FRIEND_HWID_HERE"
+}
+
+-- HWID Check
+local function checkHWID()
+    local hwid = game:GetService("RbxAnalyticsService"):GetClientId()
+    for _, allowedHWID in ipairs(getgenv().AllowedHWIDs) do
+        if hwid == allowedHWID then
+            return true
+        end
+    end
+    return false
+end
+
+if not checkHWID() then
+    game.Players.LocalPlayer:Kick("HWID not authorized!")
+    return
+end
+
+if getgenv().Loaded == true then
+    return
+end
+
+getgenv().Loaded = true
+
+setfpscap(getgenv().FPSCap)
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local toggled = false
+
+-- Find the gun remote (you'll need to identify the correct path)
+local function findGunRemote()
+    -- Common paths for gun remotes, adjust based on your game
+    local possiblePaths = {
+        ReplicatedStorage:FindFirstChild("GunRemote"),
+        ReplicatedStorage:FindFirstChild("ShootEvent"),
+        ReplicatedStorage:FindFirstChild("Remotes") and ReplicatedStorage.Remotes:FindFirstChild("Shoot"),
+        ReplicatedStorage:FindFirstChild("Events") and ReplicatedStorage.Events:FindFirstChild("Gun"),
+    }
+    
+    for _, remote in ipairs(possiblePaths) do
+        if remote then
+            print("[DEBUG] Found gun remote at:", remote:GetFullName())
+            return remote
+        end
+    end
+    
+    -- If not found, search through all descendants
+    for _, descendant in ipairs(ReplicatedStorage:GetDescendants()) do
+        if descendant:IsA("RemoteEvent") or descendant:IsA("RemoteFunction") then
+            if string.match(descendant.Name:lower(), "shoot") or string.match(descendant.Name:lower(), "gun") or string.match(descendant.Name:lower(), "fire") then
+                print("[DEBUG] Found potential gun remote:", descendant:GetFullName())
+                return descendant
+            end
+        end
+    end
+    
+    return nil
+end
+
+local gunRemote = findGunRemote()
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.KeyCode == getgenv().Keybind then
+        toggled = not toggled
+        local myName = game.Players.LocalPlayer.Name
+        print("[TOGGLE] " .. myName .. " Teleport toggled:", toggled and "ON" or "OFF")
+    end
+end)
+
+-- Auto Shoot Function with Remote
+spawn(function()
+    while true do
+        wait(getgenv().AutoShootDelay)
+        if toggled then
+            pcall(function()
+                local tool = game.Players.LocalPlayer.Character:FindFirstChildOfClass("Tool")
+                if tool and tool.Name == getgenv().Weapon then
+                    if gunRemote then
+                        -- Adjust parameters based on what the remote expects
+                        if gunRemote:IsA("RemoteEvent") then
+                            gunRemote:FireServer()
+                            print("[AUTO-SHOOT] Fired gun remote")
+                        elseif gunRemote:IsA("RemoteFunction") then
+                            gunRemote:InvokeServer()
+                            print("[AUTO-SHOOT] Invoked gun remote")
+                        end
+                    else
+                        -- Fallback to tool activation if remote not found
+                        tool:Activate()
+                        print("[AUTO-SHOOT] Used tool:Activate() fallback")
+                    end
+                else
+                    if not tool then
+                        print("[AUTO-SHOOT] No tool equipped")
+                    elseif tool.Name ~= getgenv().Weapon then
+                        print("[AUTO-SHOOT] Wrong weapon equipped:", tool.Name)
+                    end
+                end
+            end)
+        end
+    end
+end)
+
+spawn(function()
+    while true do
+        wait(getgenv().AutoTPDelay)
+        if toggled then
+            local myName = game.Players.LocalPlayer.Name
+            
+            pcall(function()
+                if myName == getgenv().Shooter and game.Players.LocalPlayer.Character then
+                    local hrp = game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                    if hrp then
+                        hrp.CFrame = CFrame.new(45, 4, 91)
+                        print("[TELEPORT] " .. myName .. " teleported to shooter position")
+                        
+                        -- Auto Equip SMG
+                        local smg = game.Players.LocalPlayer.Backpack:FindFirstChild(getgenv().Weapon)
+                        if smg and game.Players.LocalPlayer.Character:FindFirstChild("Humanoid") then
+                            game.Players.LocalPlayer.Character.Humanoid:EquipTool(smg)
+                            print("[EQUIP] Equipped " .. getgenv().Weapon)
+                        else
+                            if not smg then
+                                print("[EQUIP] " .. getgenv().Weapon .. " not found in backpack")
+                            end
+                        end
+                    end
+                elseif myName == getgenv().PadTeleporter and game.Players.LocalPlayer.Character then
+                    local hrp = game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                    if hrp then
+                        hrp.CFrame = CFrame.new(57, 4, 84)
+                        print("[TELEPORT] " .. myName .. " teleported to pad position")
+                        
+                        -- Auto Equip SMG
+                        local smg = game.Players.LocalPlayer.Backpack:FindFirstChild(getgenv().Weapon)
+                        if smg and game.Players.LocalPlayer.Character:FindFirstChild("Humanoid") then
+                            game.Players.LocalPlayer.Character.Humanoid:EquipTool(smg)
+                            print("[EQUIP] Equipped " .. getgenv().Weapon)
+                        else
+                            if not smg then
+                                print("[EQUIP] " .. getgenv().Weapon .. " not found in backpack")
+                            end
+                        end
+                    end
+                end
+            end)
+        end
+    end
+end)
+
+-- Debug: Print found remote
+if gunRemote then
+    print("[INIT] Gun remote found:", gunRemote:GetFullName())
+else
+    warn("[INIT] Gun remote not found! Using fallback tool:Activate()")
+end
+
+print("[INIT] Script loaded successfully")
+print("[INIT] FPS Cap:", getgenv().FPSCap)
+print("[INIT] Auto Shoot Delay:", getgenv().AutoShootDelay)
+print("[INIT] Auto TP Delay:", getgenv().AutoTPDelay)
+print("[INIT] Keybind:", getgenv().Keybind)
+print("[INIT] Press", getgenv().Keybind.Name, "to toggle")
